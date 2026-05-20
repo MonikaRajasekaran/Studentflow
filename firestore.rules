@@ -1,0 +1,191 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =====================================================
+    // 1. OPTIMIZED SECURITY PRIMITIVES
+    // =====================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Accessor: Prioritizes Custom Claims (0 reads) with document fallback (1 read).
+     * Necessary for SuperAdmins and newly created users without refreshed tokens.
+     */
+    function getUserData() {
+      return request.auth.token.role != null && request.auth.token.orgId != null
+        ? request.auth.token
+        : get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function getOrgId() {
+      return getUserData().orgId;
+    }
+
+    function getRole() {
+      return getUserData().role;
+    }
+
+    // Role-based Access Controls
+    function isSuperAdmin() {
+      return isSignedIn() && getRole() == "SUPERADMIN";
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (getRole() == "ADMIN" || getRole() == "SUPERADMIN");
+    }
+
+    function isFaculty() {
+      return isSignedIn() && getRole() == "FACULTY";
+    }
+
+    function isStudent() {
+      return isSignedIn() && getRole() == "STUDENT";
+    }
+
+    // Organization Isolation (Critical for Multi-tenant Security)
+    function belongsToOrg(targetOrgId) {
+      return isSignedIn() && (getOrgId() == targetOrgId || isSuperAdmin());
+    }
+
+    // =====================================================
+    // 2. USERS & PROFILES
+    // =====================================================
+
+    match /users/{uid} {
+      // Optimized for List queries (Issue: Insufficient Permissions)
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid || 
+        (belongsToOrg(resource.data.orgId) && (isAdmin() || isFaculty())) ||
+        (isStudent() && belongsToOrg(resource.data.orgId) && resource.data.role == "STUDENT")
+      );
+
+      allow create: if isAdmin() && belongsToOrg(request.resource.data.orgId);
+      allow update: if (isAdmin() && belongsToOrg(resource.data.orgId)) || (request.auth.uid == uid);
+      allow delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+
+    // =====================================================
+    // 3. INSTITUTIONAL METADATA (Org-Wide Read)
+    // =====================================================
+
+    match /organizations/{orgId} {
+      allow read: if isSignedIn() && belongsToOrg(orgId);
+      allow write: if isSuperAdmin();
+
+      match /timetableConfigs/{configId} {
+        allow read: if isSignedIn() && belongsToOrg(orgId);
+        allow write: if isAdmin() && belongsToOrg(orgId);
+      }
+
+      match /settings/{settingId} {
+        allow read: if isSignedIn() && belongsToOrg(orgId);
+        allow write: if isAdmin() && belongsToOrg(orgId);
+      }
+
+      match /auditLogs/{id} {
+        allow read: if isSignedIn() && (isAdmin() && belongsToOrg(orgId));
+        allow write: if false; // System-only (Admin SDK)
+      }
+    }
+
+    // Generic rule for Academic Structure
+    match /batches/{id} { 
+      allow read: if belongsToOrg(resource.data.orgId); 
+      allow create: if isAdmin() && belongsToOrg(request.resource.data.orgId);
+      allow update, delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+    match /courses/{id} { 
+      allow read: if belongsToOrg(resource.data.orgId); 
+      allow create: if isAdmin() && belongsToOrg(request.resource.data.orgId);
+      allow update, delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+    match /departments/{id} { 
+      allow read: if belongsToOrg(resource.data.orgId); 
+      allow create: if isAdmin() && belongsToOrg(request.resource.data.orgId);
+      allow update, delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+    match /classes/{id} { 
+      allow read: if belongsToOrg(resource.data.orgId); 
+      allow create: if isAdmin() && belongsToOrg(request.resource.data.orgId);
+      allow update, delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+    match /sections/{id} { 
+      allow read: if belongsToOrg(resource.data.orgId); 
+      allow create: if isAdmin() && belongsToOrg(request.resource.data.orgId);
+      allow update, delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+    match /subjects/{id} { 
+      allow read: if belongsToOrg(resource.data.orgId); 
+      allow create: if isAdmin() && belongsToOrg(request.resource.data.orgId);
+      allow update, delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+
+    // =====================================================
+    // 4. FUNCTIONAL MODULES
+    // =====================================================
+
+    match /facultyMap/{id} {
+      allow read: if belongsToOrg(resource.data.orgId) && (isAdmin() || (isFaculty() && resource.data.facultyId == request.auth.uid));
+      allow create: if isAdmin() && belongsToOrg(request.resource.data.orgId);
+      allow update, delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+
+    match /timetables/{id} {
+      allow read: if belongsToOrg(resource.data.orgId);
+      allow create: if isAdmin() && belongsToOrg(request.resource.data.orgId);
+      allow update, delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+
+    match /attendance/{id} {
+      allow read: if belongsToOrg(resource.data.orgId) && (isAdmin() || isFaculty() || (isStudent() && resource.data.studentUid == request.auth.uid));
+      allow create: if belongsToOrg(request.resource.data.orgId) && (isAdmin() || isFaculty());
+      allow update: if belongsToOrg(resource.data.orgId) && (isAdmin() || (isFaculty() && resource.data.facultyUid == request.auth.uid));
+      allow delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+
+    match /marks/{id} {
+      allow read: if belongsToOrg(resource.data.orgId) && (isAdmin() || isFaculty() || (isStudent() && resource.data.studentUid == request.auth.uid));
+      allow create, update: if belongsToOrg(request.resource.data.orgId) && (isAdmin() || isFaculty());
+      allow delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+
+    match /enrollments/{id} {
+      allow read: if belongsToOrg(resource.data.orgId);
+      allow create: if isAdmin() && belongsToOrg(request.resource.data.orgId);
+      allow update, delete: if isAdmin() && belongsToOrg(resource.data.orgId);
+    }
+
+    // Org Analytics (Counter Aggregates)
+    match /orgAnalytics/{orgId} {
+      allow read: if belongsToOrg(orgId);
+      allow write: if isAdmin() && belongsToOrg(orgId);
+    }
+
+
+
+    // =====================================================
+    // 10. DOCUMENT VAULT (Student Personal Storage)
+    // =====================================================
+
+    match /vault/{documentId} {
+      // Allow read if user is Admin OR if it's their own document
+      allow read: if isSignedIn() && (
+        isAdmin() || (resource.data.studentUid == request.auth.uid)
+      );
+      
+      // Allow create if user is Admin OR if they are setting themselves as the owner
+      allow create: if isSignedIn() && (
+        isAdmin() || (request.resource.data.studentUid == request.auth.uid)
+      );
+
+      // Allow update/delete if user is Admin OR if it's their own document
+      allow update, delete: if isSignedIn() && (
+        isAdmin() || (resource.data.studentUid == request.auth.uid)
+      );
+    }
+  }
+}

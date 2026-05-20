@@ -1,0 +1,31 @@
+[debug] [2026-05-08T04:12:48.683Z] ----------------------------------------------------------------------
+[debug] [2026-05-08T04:12:48.687Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\admin\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js deploy --only firestore:rules --project journalflow-admin
+[debug] [2026-05-08T04:12:48.687Z] CLI Version:   15.0.0
+[debug] [2026-05-08T04:12:48.687Z] Platform:      win32
+[debug] [2026-05-08T04:12:48.688Z] Node Version:  v20.12.2
+[debug] [2026-05-08T04:12:48.688Z] Time:          Fri May 08 2026 09:42:48 GMT+0530 (India Standard Time)
+[debug] [2026-05-08T04:12:48.688Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-05-08T04:12:50.610Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-05-08T04:12:50.895Z] Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at GoogleAuth.getApplicationDefaultAsync (C:\Users\admin\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\google-auth-library\build\src\auth\googleauth.js:287:15)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async GoogleAuth._GoogleAuth_determineClient (C:\Users\admin\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\google-auth-library\build\src\auth\googleauth.js:834:32)
+    at async GoogleAuth.getClient (C:\Users\admin\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\google-auth-library\build\src\auth\googleauth.js:698:20)
+    at async GoogleAuth.getAccessToken (C:\Users\admin\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\google-auth-library\build\src\auth\googleauth.js:722:24)
+    at async autoAuth (C:\Users\admin\AppData\Roaming\npm\node_modules\firebase-tools\lib\requireAuth.js:28:19)
+    at async requireAuth (C:\Users\admin\AppData\Roaming\npm\node_modules\firebase-tools\lib\requireAuth.js:91:20)
+    at async requirePermissions (C:\Users\admin\AppData\Roaming\npm\node_modules\firebase-tools\lib\requirePermissions.js:17:5)
+    at async C:\Users\admin\AppData\Roaming\npm\node_modules\firebase-tools\lib\command.js:263:17
+[error] 
+[error] Error: Failed to authenticate, have you run firebase login?
+[debug] [2026-05-08T04:12:52.222Z] Error: EBUSY: resource busy or locked, unlink 'E:\Attendance\firebase-debug.log'
+    at Object.unlinkSync (node:fs:1874:11)
+    at process.<anonymous> (C:\Users\admin\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\cli.js:44:16)
+    at process.emit (node:events:530:35)
+    at process.exit (node:internal/process/per_thread:187:15)
+    at Timeout._onTimeout (C:\Users\admin\AppData\Roaming\npm\node_modules\firebase-tools\lib\errorOut.js:20:17)
+    at listOnTimeout (node:internal/timers:573:17)
+    at process.processTimers (node:internal/timers:514:7)
+[error] 
+[error] Error: An unexpected error has occurred.
